@@ -21,3 +21,9 @@ app.get('/merge', (req, res) => {
 });
 
 app.listen(3000);
+
+// VULNERABILITY: command injection
+const { exec } = require('child_process');
+app.get('/ping', (req, res) => {
+  exec("ping " + req.query.host, (err, out) => res.send(out));
+});

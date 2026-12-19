@@ -23,6 +23,10 @@ jobs:
       - uses: returntocorp/semgrep-action@v1
         with:
           config: p/security-audit
+      - name: Fail on findings
+        run: |
+          pip install semgrep
+          semgrep scan --config p/security-audit --error
 
   sca-trivy:
     name: Trivy SCA
