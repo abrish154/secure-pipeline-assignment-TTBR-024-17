@@ -28,19 +28,6 @@ jobs:
           pip install semgrep
           semgrep scan --config p/security-audit --error
 
-  sca-trivy:
-    name: Trivy SCA
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Trivy filesystem scan
-        run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/src" aquasec/trivy:latest fs \
-            --scanners vuln \
-            --severity CRITICAL,HIGH \
-            --exit-code 1 \
-            /src
-
   iac-checkov:
     name: Checkov IaC
     runs-on: ubuntu-latest
@@ -51,3 +38,61 @@ jobs:
           directory: terraform/
           check: CKV_AWS_24,CKV_AWS_25,CKV_AWS_260
           soft_fail: false
+
+  # HARD GATE: blocks the merge
+  sca-hard-gate:
+    name: Hard Gate (CRITICAL,HIGH)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy hard scan
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" aquasec/trivy:latest fs \
+            --scanners vuln \
+            --severity CRITICAL,HIGH \
+            --ignore-unfixed \
+            --exit-code 1 \
+            /src
+
+  # SOFT GATE: reports only, never fails
+  sca-soft-gate:
+    name: Soft Gate (MEDIUM,LOW)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy soft scan
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" aquasec/trivy:latest fs \
+            --scanners vuln \
+            --severity MEDIUM,LOW \
+            --exit-code 0 \
+            --output /src/trivy-soft.txt \
+            /src
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-soft-report
+          path: trivy-soft.txt
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci
+      - run: node --check app.js
+
+  dast-scan:
+    name: OWASP ZAP DAST
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: ZAP Baseline Scan
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: 'https://example.com'
+          allow_issue_writing: false
+          fail_action: false

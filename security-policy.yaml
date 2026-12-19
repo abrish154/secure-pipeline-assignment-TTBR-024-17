@@ -1,0 +1,12 @@
+policy:
+  fail_on:            # HARD GATE: blocks the merge
+    - severity: CRITICAL
+    - severity: HIGH
+      fix_available: true
+  warn_on:            # SOFT GATE: reported, never blocks
+    - severity: MEDIUM
+    - severity: LOW
+  ignore:             # exceptions must expire
+    - cve_id: CVE-2024-12345
+      reason: "Accepted risk, no reachable code path"
+      expires: 2027-01-18
