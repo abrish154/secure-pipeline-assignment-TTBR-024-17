@@ -4,26 +4,14 @@ const _ = require('lodash');
 const app = express();
 const db = new sqlite3.Database(':memory:');
 
-// VULNERABILITY: SQL injection
+// FIXED: parameterized query
 app.get('/user', (req, res) => {
-  const query = "SELECT * FROM users WHERE id = " + req.query.id;
-  db.all(query, [], (err, rows) => res.json(rows));
+  db.all("SELECT * FROM users WHERE id = ?", [req.query.id], (err, rows) => res.json(rows));
 });
 
-// VULNERABILITY: eval on user input
-app.get('/calculate', (req, res) => {
-  res.send(String(eval(req.query.math)));
-});
-
-// Uses vulnerable lodash
+// FIXED: no user input merged into objects
 app.get('/merge', (req, res) => {
-  res.json(_.merge({}, req.query));
+  res.json(_.merge({}, { status: 'ok' }));
 });
 
 app.listen(3000);
-
-// VULNERABILITY: command injection
-const { exec } = require('child_process');
-app.get('/ping', (req, res) => {
-  exec("ping " + req.query.host, (err, out) => res.send(out));
-});
