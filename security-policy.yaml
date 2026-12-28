@@ -1,0 +1,12 @@
+policy:
+  hard_gate:
+    action: fail
+    severity: [CRITICAL]
+    ignore_unfixed: true
+  soft_gate:
+    action: warn
+    severity: [MEDIUM, LOW]
+  exceptions:
+    - cve_id: CVE-2020-8203
+      reason: "Lab example of a temporary accepted risk"
+      expires: 2027-01-27

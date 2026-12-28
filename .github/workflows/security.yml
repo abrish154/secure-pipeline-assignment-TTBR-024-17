@@ -50,3 +50,56 @@ jobs:
           output_format: cli
           soft_fail: false
 
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    needs: [gitleaks, semgrep, trivy-sca, checkov]
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t myapp:${{ github.sha }} .
+
+  hard-gate:
+    name: Hard Gate (CRITICAL)
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t myapp:${{ github.sha }} .
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: myapp:${{ github.sha }}
+          severity: CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore.yaml
+
+  soft-gate:
+    name: Soft Gate (MEDIUM, LOW)
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker build -t myapp:${{ github.sha }} .
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: myapp:${{ github.sha }}
+          severity: MEDIUM,LOW
+          exit-code: '0'
+          output: trivy-soft-report.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: trivy-soft-report
+          path: trivy-soft-report.txt
+
+  dast-scan:
+    name: DAST (OWASP ZAP)
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: 'https://example.com'
+          fail_action: false
+          allow_issue_writing: false
+          artifact_name: zap-report
